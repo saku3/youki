@@ -476,7 +476,11 @@ impl TenantContainerBuilder {
     fn get_exec_process(&self, spec: &Spec) -> Result<Process, LibcontainerError> {
         let mut process = spec.process().clone().ok_or(MissingSpecError::Process)?;
 
-        let spec_env = process.env().clone().unwrap_or_default();
+        let spec_env = if self.env.is_empty() {
+            process.env().clone().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         process
             .set_args(Some(self.get_args()?))
             .set_env(Some(self.get_environment(spec_env)))
