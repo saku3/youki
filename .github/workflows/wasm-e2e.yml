@@ -3,7 +3,7 @@ name: Wasm executor E2E
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, test/add-wasm-ci]
     paths:
       - '.github/workflows/wasm-e2e.yml'
       - '.cargo/**'
@@ -20,7 +20,7 @@ on:
       - 'tests/contest/contest/src/tests/mod.rs'
       - 'tests/contest/contest/src/tests/wasm/**'
       - 'tests/contest/test_framework/**'
-      - 'tools/wasm-sample/**'
+      - 'tests/contest/wasmtest/**'
 
 permissions:
   contents: read
