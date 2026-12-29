@@ -1,3 +1,4 @@
+mod invariants;
 mod tests;
 mod utils;
 
@@ -28,6 +29,8 @@ fn main() {
         Some(execute_test) => execute_test.to_string(),
         None => return eprintln!("error due to execute test name not found"),
     };
+
+    invariants::validate_all(&spec);
 
     match &*execute_test {
         "hello_world" => tests::hello_world(&spec),
