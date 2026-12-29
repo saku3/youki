@@ -1,8 +1,10 @@
 use std::borrow::Cow;
 use std::fmt;
 use std::fs::OpenOptions;
+use std::os::fd::{AsRawFd, RawFd};
 use std::path::PathBuf;
 use std::str::FromStr;
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value};
@@ -69,6 +71,17 @@ impl From<&crate::Opts> for ObservabilityConfig {
             systemd_log: opts.youki_extend.systemd_log,
         }
     }
+}
+
+// The fd of the log file given by `--log`. The file itself is owned by the
+// tracing subscriber and stays open for the whole life of the process.
+static LOG_FILE_FD: OnceLock<RawFd> = OnceLock::new();
+
+/// Returns the fd of the log file given by `--log`, or None when the logs go
+/// to stderr.
+#[allow(dead_code)] // only used by the executors that are behind a feature
+pub fn log_file_fd() -> Option<RawFd> {
+    LOG_FILE_FD.get().copied()
 }
 
 pub fn init<T>(config: T) -> Result<()>
@@ -142,10 +155,12 @@ where
                 .append(true)
                 .open(path)
                 .with_context(|| "failed to open log file")?;
+            let log_fd = file.as_raw_fd();
             subscriber
                 .with(tracing_subscriber::fmt::layer().with_writer(file))
                 .try_init()
                 .map_err(|e| anyhow::anyhow!("failed to init logger: {}", e))?;
+            let _ = LOG_FILE_FD.set(log_fd);
         }
         (Some(path), LogFormat::Json) => {
             // Log file with JSON format
@@ -154,6 +169,7 @@ where
                 .append(true)
                 .open(path)
                 .with_context(|| "failed to open log file")?;
+            let log_fd = file.as_raw_fd();
             subscriber
                 .with(
                     tracing_subscriber::fmt::layer()
@@ -163,6 +179,7 @@ where
                 )
                 .try_init()
                 .map_err(|e| anyhow::anyhow!("failed to init logger: {}", e))?;
+            let _ = LOG_FILE_FD.set(log_fd);
         }
     }
 

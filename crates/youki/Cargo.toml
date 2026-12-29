@@ -18,9 +18,9 @@ v1 = ["libcgroups/v1", "libcontainer/v1"]
 cgroupsv2_devices = ["libcgroups/cgroupsv2_devices", "libcontainer/cgroupsv2_devices"]
 seccomp = ["libcontainer/libseccomp"]
 
-wasm-wasmer = ["wasmer", "wasmer-wasix", "tokio"]
-wasm-wasmedge = ["wasmedge-sdk/standalone", "wasmedge-sdk/static"]
-wasm-wasmtime = ["wasmtime", "wasmtime-wasi"]
+wasm-wasmer = ["wasmer", "wasmer-wasix", "tokio", "pathrs"]
+wasm-wasmedge = ["wasmedge-sdk/standalone", "wasmedge-sdk/static", "pathrs"]
+wasm-wasmtime = ["wasmtime", "wasmtime-wasi", "pathrs"]
 
 [dependencies]
 clap = { workspace = true, features = ["std", "suggestions", "derive", "cargo", "help", "usage", "error-context"] }
@@ -29,7 +29,8 @@ chrono = { workspace = true, features = ["clock", "serde"] }
 libcgroups = { path = "../libcgroups", default-features = false, version = "0.9.0" } # MARK: Version
 libcontainer = { path = "../libcontainer", default-features = false, version = "0.9.0" } # MARK: Version
 liboci-cli = { workspace = true }
-nix = { workspace = true, features = ["event", "poll"] }
+nix = { workspace = true, features = ["dir", "event", "fs", "poll"] }
+pathrs = { workspace = true, optional = true }
 pentacle = { workspace = true }
 procfs = { workspace = true }
 serde_json = { workspace = true }

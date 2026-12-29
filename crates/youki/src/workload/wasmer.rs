@@ -45,6 +45,9 @@ impl Executor for WasmerExecutor {
             return Err(ExecutorError::InvalidArg);
         }
 
+        // No execve happens below, so close the fds that it would have closed.
+        super::inherited_fds::close_cloexec_fds();
+
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()

@@ -27,6 +27,9 @@ impl Executor for WasmedgeExecutor {
         }
         let envs = env_to_wasi(spec);
 
+        // No execve happens below, so close the fds that it would have closed.
+        super::inherited_fds::close_cloexec_fds();
+
         // initialize the wasi module with the parsed parameters
         let mut wasi_module = WasiModule::create(
             Some(args.iter().map(|s| s as &str).collect()),
