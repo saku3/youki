@@ -13,6 +13,13 @@ The path of config spec will always be /spec.json , and this is fixed so that no
 Make sure to consider failure cases, and try not to panic from any functions. If any error occur, or if some test fails, then it should write the error to the stderr, and return. The integration test will check stderr to be empty as an indication of all tests passing, and in case stderr is not empty, it will consider some test to be failing, and show the error as the contents of stderr. Thus make sure to include enough information in stderr message from failing tests to understand what failed in which test.
 There is currently no convention of explicit indication of tests passing, the passing test may write `OK` or something similar to stdout, but as of now, the stdout will be completely ignored by integration test.
 
+## Common invariants
+
+`src/invariants/` holds the checks that run before every named test. Each
+submodule covers one area of the spec and is listed in `CHECKS` in `mod.rs`.
+All of them run even if one fails. They only observe the container; a check
+that has to look from the host belongs in the `contest` crate.
+
 ## Special Notes
 
 This package must be compiled as a statically linked binary, as otherwise the rust compile will make it dynamically link to /lib64/ld-linux-x86-64.so , which is not available inside the container, and thus making the binary not usable inside the container process.
