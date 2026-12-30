@@ -989,14 +989,15 @@ pub fn validate_process_capabilities(spec: &Spec) {
 pub fn test_validate_root_readonly(spec: &Spec) {
     let root = spec.root().as_ref().unwrap();
     if root.readonly().unwrap() {
-        if let Err(e) = test_dir_write_access("/") {
-            let errno = Errno::from_raw(e.raw_os_error().unwrap());
-            if errno == Errno::EROFS {
-                /* This is expected */
-            } else {
+        match test_dir_write_access("/") {
+            Ok(()) => {
+                eprintln!("readonly root filesystem, but write to path / succeeded");
+            }
+            Err(e) if e.raw_os_error() == Some(Errno::EROFS as i32) => { /* This is expected */ }
+            Err(e) => {
                 eprintln!(
                     "readonly root filesystem, error in testing write access for path /, error: {}",
-                    errno
+                    e
                 );
             }
         }
