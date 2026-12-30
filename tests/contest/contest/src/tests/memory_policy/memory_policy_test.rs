@@ -104,7 +104,7 @@ fn invalid_mode_string() -> TestResult {
     };
 
     let res = test_inside_container(&spec, &CreateOptions::default(), &|bundle| {
-        let cfg_path = bundle.join("config.json");
+        let cfg_path = bundle.parent().unwrap().join("config.json");
         let mut v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&cfg_path)?).context("parse config.json")?;
         v["linux"]["memoryPolicy"] = json!({
@@ -130,7 +130,7 @@ fn invalid_flag_string() -> TestResult {
     };
 
     let res = test_inside_container(&spec, &CreateOptions::default(), &|bundle| {
-        let cfg_path = bundle.join("config.json");
+        let cfg_path = bundle.parent().unwrap().join("config.json");
         let mut v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&cfg_path)?).context("parse config.json")?;
         v["linux"]["memoryPolicy"] = json!({
@@ -158,7 +158,7 @@ fn missing_mode_but_nodes_present() -> TestResult {
     };
 
     let res = test_inside_container(&spec, &CreateOptions::default(), &|bundle| {
-        let cfg_path = bundle.join("config.json");
+        let cfg_path = bundle.parent().unwrap().join("config.json");
         let mut v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&cfg_path)?).context("parse config.json")?;
         v["linux"]["memoryPolicy"] = json!({ "nodes": "0-7" });
@@ -182,7 +182,7 @@ fn syscall_invalid_arguments() -> TestResult {
     };
 
     let res = test_inside_container(&spec, &CreateOptions::default(), &|bundle| {
-        let cfg_path = bundle.join("config.json");
+        let cfg_path = bundle.parent().unwrap().join("config.json");
         let mut v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&cfg_path)?).context("parse config.json")?;
         v["linux"]["memoryPolicy"] = json!({
@@ -210,7 +210,7 @@ fn bind_way_too_large_node_number() -> TestResult {
     };
 
     let res = test_inside_container(&spec, &CreateOptions::default(), &|bundle| {
-        let cfg_path = bundle.join("config.json");
+        let cfg_path = bundle.parent().unwrap().join("config.json");
         let mut v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&cfg_path)?).context("parse config.json")?;
         v["linux"]["memoryPolicy"] = json!({
