@@ -1268,9 +1268,6 @@ pub fn validate_masked_paths(spec: &Spec) {
     };
 
     for path in masked_paths.iter().map(Path::new) {
-        if !path.is_absolute() {
-            eprintln!("in masked paths, the path must be absolute.")
-        }
         match test_read_access(path) {
             Ok(true) => {
                 eprintln!(

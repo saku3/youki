@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use anyhow::{anyhow, bail};
-use nix::sys::stat::SFlag;
+use anyhow::{Context, anyhow, bail};
+use nix::libc::dev_t;
+use nix::sys::stat::{Mode, SFlag, makedev, mknod};
 use oci_spec::runtime::{LinuxBuilder, ProcessBuilder, Spec, SpecBuilder};
 use test_framework::{Test, TestGroup, TestResult};
 
@@ -81,21 +82,15 @@ fn check_masked_paths() -> TestResult {
 }
 
 fn check_masked_rel_paths() -> TestResult {
-    // Deliberately set a relative path to be masked,
-    // and expect an error
-    let masked_rel_path = PathBuf::from("../masked_rel_path");
-    let masked_paths = vec![masked_rel_path];
-    let spec = get_spec(masked_paths);
+    // The spec requires absolute paths, but runc, crun and youki all accept a relative path and
+    // resolve it from the root of the container.
+    const MASKED_REL_PATH: &str = "masked_rel_path";
+    let spec = get_spec(vec![PathBuf::from(MASKED_REL_PATH)]);
 
-    let res = test_inside_container(&spec, &CreateOptions::default(), &|_bundle_path| Ok(()));
-    // If the container creation succeeds, we expect an error since the masked paths does not support relative paths.
-    if let TestResult::Passed = res {
-        TestResult::Failed(anyhow!(
-            "expected error in container creation with invalid symlink, found no error"
-        ))
-    } else {
-        TestResult::Passed
-    }
+    test_inside_container(&spec, &CreateOptions::default(), &|bundle_path| {
+        std::fs::write(bundle_path.join(MASKED_REL_PATH), "content")?;
+        Ok(())
+    })
 }
 
 fn check_masked_symlinks() -> TestResult {
@@ -180,7 +175,7 @@ fn check_masked_symlink_to_file() -> TestResult {
     })
 }
 
-fn test_mode(mode: u32) -> TestResult {
+fn test_node(kind: SFlag, dev: dev_t) -> TestResult {
     const MASKED_DEVICE: &str = "masked_device";
 
     let root = PathBuf::from("/");
@@ -188,46 +183,22 @@ fn test_mode(mode: u32) -> TestResult {
     let spec = get_spec(masked_paths);
 
     test_inside_container(&spec, &CreateOptions::default(), &|bundle_path| {
-        use std::os::unix::fs::OpenOptionsExt;
-        use std::{fs, io};
-        let test_file = bundle_path.join(MASKED_DEVICE);
-
-        if let io::Result::Err(e) = fs::OpenOptions::new()
-            .mode(mode)
-            .create(true)
-            .write(true)
-            .open(&test_file)
-        {
-            bail!(
-                "could not create file {:?} with mode {:?} : {:?}",
-                test_file,
-                mode ^ 0o666,
-                e
-            );
-        }
-
-        match fs::metadata(&test_file) {
-            io::Result::Ok(_) => Ok(()),
-            io::Result::Err(e) => {
-                let err = e.kind();
-                if let io::ErrorKind::NotFound = err {
-                    bail!("error in creating device node, {:?}", e)
-                } else {
-                    Ok(())
-                }
-            }
-        }
+        let node = bundle_path.join(MASKED_DEVICE);
+        mknod(&node, kind, Mode::from_bits_truncate(0o666), dev)
+            .with_context(|| format!("could not create device node {node:?} ({kind:?})"))
     })
 }
 
 fn check_masked_device_nodes() -> TestResult {
     [
-        SFlag::S_IFBLK.bits() | 0o666,
-        SFlag::S_IFCHR.bits() | 0o666,
-        SFlag::S_IFIFO.bits() | 0o666,
+        // /dev/loop0. The device does not have to exist, as the mask hides it.
+        (SFlag::S_IFBLK, makedev(7, 0)),
+        // /dev/zero, which is readable unless it is masked.
+        (SFlag::S_IFCHR, makedev(1, 5)),
+        (SFlag::S_IFIFO, 0),
     ]
-    .iter()
-    .map(|mode| test_mode(*mode))
+    .into_iter()
+    .map(|(kind, dev)| test_node(kind, dev))
     .find(|res| matches!(res, TestResult::Failed(_)))
     .unwrap_or(TestResult::Passed)
 }

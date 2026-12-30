@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use anyhow::{anyhow, bail};
 use nix::sys::stat::SFlag;
-use oci_spec::runtime::{LinuxBuilder, ProcessBuilder, Spec, SpecBuilder};
+use oci_spec::runtime::{LinuxBuilder, ProcessBuilder, RootBuilder, Spec, SpecBuilder};
 use test_framework::{Test, TestGroup, TestResult};
 
 use crate::utils::test_inside_container;
@@ -10,6 +10,8 @@ use crate::utils::test_utils::CreateOptions;
 
 fn get_spec(readonly_paths: Vec<String>) -> Spec {
     SpecBuilder::default()
+        // The root is read-only by default, which would hide a missing readonlyPaths.
+        .root(RootBuilder::default().readonly(false).build().unwrap())
         .linux(
             LinuxBuilder::default()
                 .readonly_paths(readonly_paths)
@@ -108,32 +110,23 @@ fn check_readonly_paths() -> TestResult {
 }
 
 fn check_readonly_rel_path() -> TestResult {
+    // The spec requires absolute paths, but runc, crun and youki all accept a relative path and
+    // resolve it from the root of the container.
     let ro_rel_path = "readonly_relpath";
     let ro_paths = vec![ro_rel_path.to_string()];
     let spec = get_spec(ro_paths);
 
     test_inside_container(&spec, &CreateOptions::default(), &|bundle_path| {
-        use std::{fs, io};
-        let test_file = bundle_path.join(ro_rel_path);
-
-        match fs::metadata(&test_file) {
-            io::Result::Ok(md) => {
-                bail!(
-                    "reading path {:?} should have given error, found {:?} instead",
-                    test_file,
-                    md
-                )
-            }
-            io::Result::Err(e) => {
-                let err = e.kind();
-                if let io::ErrorKind::NotFound = err {
-                    Ok(())
-                } else {
-                    bail!("expected not found error, got {:?}", err);
-                }
-            }
-        }
+        std::fs::write(bundle_path.join(ro_rel_path), "content")?;
+        Ok(())
     })
+}
+
+fn check_readonly_missing_path() -> TestResult {
+    // The path is deliberately not created. The runtime should ignore it instead of failing.
+    let spec = get_spec(vec!["/readonly_missing_path".to_string()]);
+
+    test_inside_container(&spec, &CreateOptions::default(), &|_| Ok(()))
 }
 
 fn check_readonly_symlinks() -> TestResult {
@@ -244,6 +237,10 @@ fn check_readonly_device_nodes() -> TestResult {
 pub fn get_ro_paths_test() -> TestGroup {
     let ro_paths = Test::new("readonly_paths", Box::new(check_readonly_paths));
     let ro_rel_paths = Test::new("readonly_rel_paths", Box::new(check_readonly_rel_path));
+    let ro_missing_path = Test::new(
+        "readonly_missing_path",
+        Box::new(check_readonly_missing_path),
+    );
     let ro_symlinks = Test::new("readonly_symlinks", Box::new(check_readonly_symlinks));
     let ro_device_nodes = Test::new(
         "readonly_device_nodes",
@@ -253,6 +250,7 @@ pub fn get_ro_paths_test() -> TestGroup {
     tg.add(vec![
         Box::new(ro_paths),
         Box::new(ro_rel_paths),
+        Box::new(ro_missing_path),
         Box::new(ro_symlinks),
         Box::new(ro_device_nodes),
     ]);
